@@ -42,6 +42,24 @@ libmpv 看到的就是一个普通的文件服务器，播放器侧不需要任�
 整套机制是**失败即退化**的：代理起不来、注册失败或任何一步出错，
 都会回退到原始直连 URL——最坏情况就是退回成原来的单连接播放。
 
+## 批量保存到相册
+
+在 UP 主主页右上角的 ⋮ 菜单里：
+
+- **批量保存图片**：列出该用户自己发过的所有动态图片（不含转发），默认全选，
+  点一下取消勾选，长按看大图。
+- **批量保存视频**：列出全部投稿的封面和标题，同样可以挑选，并可设定最高画质。
+
+正在看的视频也可以单独保存：播放器设置 → 保存到相册。
+
+- 视频保存为**单个 MP4**：画面和声音在应用内合并，不重新编码，也不下载弹幕。
+- 每个用户一个文件夹：`Movies/PiliPlus/<用户名> [<UID>]/`
+  和 `Pictures/PiliPlus/<用户名> [<UID>]/`。单独保存动态或评论里的图片时也一样。
+- 应用会记住保存过什么，**与文件本身无关**：把文件移到电脑或删掉之后，
+  列表里仍会标出「已保存」并默认不勾选。记录可在「关于」页导出和导入。
+- 可以切到后台或锁屏继续保存，进度显示在通知栏；从最近任务里划掉应用则会停止。
+- 手机剩余空间快用完时会自动暂停。
+
 ## 实测数据
 
 在某条真实线路上，针对**冷资源**（边缘未缓存），
@@ -68,6 +86,10 @@ libmpv 看到的就是一个普通的文件服务器，播放器侧不需要任�
 | `lib/plugin/parallel_proxy/`                               | 代理本体、接入层、运行数据记录（新增） |
 | `lib/pages/video/controller.dart`                          | 四处 DASH 播放入口改为走代理           |
 | `lib/main.dart`                                            | 启动代理                               |
+| `lib/plugin/mp4_joiner/`                                   | 把画面和声音合并为单个 MP4（新增）     |
+| `lib/plugin/bulk_save/`、`lib/services/bulk_save/`         | 保存队列、命名规则、保存记录（新增）   |
+| `lib/pages/bulk_save/`                                     | 批量保存的界面（新增）                 |
+| `lib/utils/image_utils.dart`                               | 单独保存的图片按用户分文件夹           |
 | `android/app/src/main/res/xml/network_security_config.xml` | 仅对 127.0.0.1 放行明文（新增）        |
 | `android/app/build.gradle.kts`                             | `compileSdkMinor = 0`                  |
 | `android/gradle.properties`                                | `kotlin.incremental=false`             |

@@ -161,8 +161,7 @@ abstract final class ProxyService {
     bool isAudio = false,
   }) {
     final proxy = _proxy;
-    if (!enabled || proxy == null || !proxy.isRunning) return direct;
-    if (!direct.startsWith('http')) return direct;
+    if (!_canServe(direct) || proxy == null) return direct;
 
     try {
       // getCdnUrl may rewrite the host to the user's preferred CDN, so the
@@ -204,6 +203,42 @@ abstract final class ProxyService {
       return direct;
     }
   }
+
+  /// Like [accelerate], for saving a file rather than playing it: the url stays
+  /// valid until it is handed to [release], however many videos are opened in
+  /// the meantime.
+  static String lease(
+    String direct,
+    Iterable<String> mirrors, {
+    bool isAudio = false,
+  }) {
+    final proxy = _proxy;
+    if (!_canServe(direct) || proxy == null) return direct;
+    try {
+      return proxy.register(
+        url: direct,
+        backupUrls: mirrorsFor(direct, mirrors),
+        headers: _headers,
+        concurrency: isAudio ? audioConcurrency : videoConcurrency,
+        kind: 'save',
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('ParallelProxy lease failed: $e');
+      return direct;
+    }
+  }
+
+  /// Takes back a url from [lease]. Safe to call with a direct url.
+  static void release(String url) {
+    final proxy = _proxy;
+    if (proxy == null || !url.startsWith('http://127.0.0.1:${proxy.port}/')) {
+      return;
+    }
+    proxy.unregister(url);
+  }
+
+  static bool _canServe(String url) =>
+      enabled && isRunning && url.startsWith('http');
 
   /// Everything to try besides [direct]: the urls bilibili supplied, plus -
   /// when [useHostPool] is on - the same signed path rewritten onto the other

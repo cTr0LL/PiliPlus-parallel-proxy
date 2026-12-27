@@ -17,6 +17,8 @@ import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models_new/live/live_medal_wall/data.dart';
 import 'package:PiliPlus/models_new/space/space/data.dart';
 import 'package:PiliPlus/models_new/space/space/reservation_card_list.dart';
+import 'package:PiliPlus/pages/bulk_save/photo_view.dart';
+import 'package:PiliPlus/pages/bulk_save/video_view.dart';
 import 'package:PiliPlus/pages/coin_log/controller.dart';
 import 'package:PiliPlus/pages/exp_log/controller.dart';
 import 'package:PiliPlus/pages/log_table/view.dart';
@@ -362,6 +364,10 @@ class _MemberPageState extends State<MemberPage> {
     );
   }
 
+  // Not `_userController.username`, which holds the error when loading failed.
+  String? get _cardName =>
+      _userController.loadingState.value.dataOrNull?.card?.name;
+
   List<Widget> _actions() => [
     if (_userController.reserves?.isNotEmpty ?? false)
       _reserveBtn(_userController.reserves!),
@@ -416,6 +422,34 @@ class _MemberPageState extends State<MemberPage> {
             ],
           ),
         ),
+        if (Platform.isAndroid) ...[
+          PopupMenuItem(
+            onTap: () => Get.to(
+              BulkSavePhotosPage(mid: _mid, userName: _cardName),
+            ),
+            child: const Row(
+              spacing: 10,
+              mainAxisSize: .min,
+              children: [
+                Icon(Icons.photo_library_outlined, size: 19),
+                Text('批量保存图片'),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            onTap: () => Get.to(
+              BulkSaveVideosPage(mid: _mid, userName: _cardName),
+            ),
+            child: const Row(
+              spacing: 10,
+              mainAxisSize: .min,
+              children: [
+                Icon(Icons.video_library_outlined, size: 19),
+                Text('批量保存视频'),
+              ],
+            ),
+          ),
+        ],
         if (PlatformUtils.isMobile)
           PopupMenuItem(
             onTap: _createShortcut,

@@ -18,6 +18,7 @@ import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_play_info/subtitle.dart';
+import 'package:PiliPlus/pages/bulk_save/save_video_dialog.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
@@ -295,6 +296,21 @@ class HeaderControlState extends State<HeaderControl>
                       size: 20,
                     ),
                     title: const Text('离线缓存', style: titleStyle),
+                  ),
+                if (Platform.isAndroid && !isFileSource && videoDetailCtr.isUgc)
+                  ListTile(
+                    dense: true,
+                    onTap: () {
+                      Get.back();
+                      showSaveVideoDialog(
+                        this.context,
+                        detail: introController.videoDetail.value,
+                        bvid: videoDetailCtr.bvid,
+                        cid: videoDetailCtr.cid.value,
+                      );
+                    },
+                    leading: const Icon(Icons.save_alt, size: 20),
+                    title: const Text('保存到相册（单个 MP4）', style: titleStyle),
                   ),
                 if (widget.videoDetailCtr.cover.value.isNotEmpty)
                   ListTile(

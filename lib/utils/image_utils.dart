@@ -5,6 +5,8 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/plugin/bulk_save/saved_record.dart';
+import 'package:PiliPlus/services/bulk_save/user_folder.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -126,9 +128,16 @@ abstract final class ImageUtils {
         }
       } else {
         if (!silentDownImg) SmartDialog.showLoading(msg: '正在保存');
+        final place = Platform.isAndroid
+            ? await UserFolder.forPhoto(url)
+            : null;
         await saveFileImg(
           filePath: videoPath,
-          fileName: videoName,
+          fileName: place == null
+              ? videoName
+              : '${path.basenameWithoutExtension(place.name)}'
+                    '${path.extension(videoName)}',
+          albumPath: place?.album,
           needToast: true,
         );
       }
@@ -167,16 +176,35 @@ abstract final class ImageUtils {
       }
       if (PlatformUtils.isMobile) {
         final saveList = <SaveFileData>[];
-        for (final i in result) {
+        final recorded = <String>[];
+        for (final (index, i) in result.indexed) {
+          final url = imgList[index];
+          // Pictures from posts and comments go into their uploader's folder.
+          final place = Platform.isAndroid
+              ? await UserFolder.forPhoto(url)
+              : null;
+          if (place != null) recorded.add(url);
           saveList.add(
             SaveFileData(
               filePath: i.$1.path,
-              fileName: i.$2,
-              albumPath: _albumPath,
+              fileName: place?.name ?? i.$2,
+              albumPath: place?.album ?? _albumPath,
             ),
           );
         }
-        await SaverGallery.saveFiles(saveList, skipIfExists: false);
+        final res = await SaverGallery.saveFiles(saveList, skipIfExists: false);
+        if (!res.isSuccess || res.errorMessage != null) {
+          SmartDialog.showToast('保存失败，${res.errorMessage}');
+          return false;
+        }
+        final repeated = recorded.where(SavedRecord.isPhotoSaved).length;
+        await Future.wait(recorded.map(SavedRecord.addPhoto));
+        if (repeated > 0) {
+          SmartDialog.showToast(
+            imgList.length == 1 ? '已保存（之前保存过这张）' : '已保存（其中 $repeated 张之前保存过）',
+          );
+          return true;
+        }
       } else {
         final uri = await FilePicker.pickDirectory();
         final dst = uri?.toFilePath();
@@ -275,6 +303,7 @@ abstract final class ImageUtils {
   static Future<void> saveFileImg({
     required String filePath,
     required String fileName,
+    String? albumPath,
     bool needToast = false,
   }) async {
     final file = File(filePath);
@@ -287,7 +316,7 @@ abstract final class ImageUtils {
       res = await SaverGallery.saveFile(
         filePath: filePath,
         fileName: fileName,
-        albumPath: _albumPath,
+        albumPath: albumPath ?? _albumPath,
         skipIfExists: false,
       );
     } else {

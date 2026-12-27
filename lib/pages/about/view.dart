@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
+import 'package:PiliPlus/plugin/bulk_save/saved_record.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -259,6 +260,24 @@ Commit Hash: ${BuildConfig.commitHash}''',
                     onImport: GStorage.importAllJsonSettings,
                   ),
                 ),
+                if (Platform.isAndroid)
+                  ListTile(
+                    title: const Text('导入/导出保存记录'),
+                    subtitle: Text('哪些视频和图片已保存到相册', style: subTitleStyle),
+                    leading: const Icon(Icons.import_export_outlined),
+                    onTap: () async {
+                      await SavedRecord.open();
+                      if (!context.mounted) return;
+                      showImportExportDialog<Map<String, dynamic>>(
+                        context,
+                        title: '保存记录',
+                        localFileName: () => 'saved',
+                        onExport: () =>
+                            Utils.jsonEncoder.convert(SavedRecord.toJson()),
+                        onImport: SavedRecord.importJson,
+                      );
+                    },
+                  ),
                 ListTile(
                   title: const Text('导入/导出所有数据'),
                   dense: false,

@@ -439,6 +439,7 @@ abstract final class MemberHttp {
   static Future<LoadingState<DynamicsDataModel>> memberDynamic({
     String? offset,
     required int mid,
+    bool unfiltered = false,
   }) async {
     String dmImgStr = Utils.base64EncodeRandomString(16, 64);
     String dmCoverImgStr = Utils.base64EncodeRandomString(32, 128);
@@ -469,7 +470,10 @@ abstract final class MemberHttp {
     );
     if (res.data['code'] == 0) {
       try {
-        DynamicsDataModel data = DynamicsDataModel.fromJson(res.data['data']);
+        DynamicsDataModel data = DynamicsDataModel.fromJson(
+          res.data['data'],
+          unfiltered: unfiltered,
+        );
         if (data.loadNext == true) {
           return await memberDynamic(offset: data.offset, mid: mid);
         }
