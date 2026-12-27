@@ -170,6 +170,26 @@ void main() {
       expect(out.toSet().length, out.length);
     });
 
+    test('never invents an akamai url', () {
+      // Akamai checks its own token (hdnts), which other CDNs' urls lack, so a
+      // rewritten one can only ever answer 403.
+      ProxyService.useHostPool = true;
+      final out = ProxyService.mirrorsFor(signed, const []);
+      expect(out.any((u) => Uri.parse(u).host.contains('akamai')), isFalse);
+    });
+
+    test('drops the original port when rewriting the host', () {
+      ProxyService.useHostPool = true;
+      const odd =
+          'http://upos-sz-302.bilivideo.com:8082/upgcxcode/12/34/x.m4s?e=sig';
+      final out = ProxyService.mirrorsFor(odd, const []);
+      expect(out, isNotEmpty);
+      expect(
+        out.every((u) => Uri.parse(u).scheme == 'https' && !u.contains(':8082')),
+        isTrue,
+      );
+    });
+
     test('adds nothing when the pool is off', () {
       ProxyService.useHostPool = false;
       addTearDown(() => ProxyService.useHostPool = true);

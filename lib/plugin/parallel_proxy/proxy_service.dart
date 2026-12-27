@@ -66,6 +66,10 @@ abstract final class ProxyService {
   /// likelier to be resident there, which is the case single-host handles worst.
   /// Unreachable ones cost one connect timeout each and are then blocked by the
   /// proxy's shared per-host health, so listing optimistically is cheap.
+  ///
+  /// Akamai is deliberately absent: it checks its own token (`hdnts`), which
+  /// other CDNs' urls do not carry, so a rewritten url can only answer 403. The
+  /// genuine Akamai url is still used whenever bilibili supplies one.
   static final List<String> poolHosts = [
     for (final e in const [
       CDNService.ali,
@@ -78,7 +82,6 @@ abstract final class ProxyService {
       CDNService.aliov,
       CDNService.cosov,
       CDNService.hwov,
-      CDNService.akamai,
     ])
       if (e.host != null) e.host!,
   ];
@@ -216,7 +219,10 @@ abstract final class ProxyService {
       if (uri != null && _isSwappable(uri)) {
         for (final host in poolHosts) {
           if (host == uri.host) continue;
-          out.add(uri.replace(host: host).toString());
+          // The source may be on an odd port (mcdn); the mirrors are not.
+          out.add(
+            uri.replace(scheme: 'https', host: host, port: 443).toString(),
+          );
         }
       }
     }
