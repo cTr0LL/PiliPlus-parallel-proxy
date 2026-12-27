@@ -178,6 +178,12 @@ void main() {
       expect(out.any((u) => Uri.parse(u).host.contains('akamai')), isFalse);
     });
 
+    test('leaves out aliov, which refuses every rewritten url', () {
+      ProxyService.useHostPool = true;
+      final out = ProxyService.mirrorsFor(signed, const []);
+      expect(out.any((u) => Uri.parse(u).host.contains('aliov')), isFalse);
+    });
+
     test('drops the original port when rewriting the host', () {
       ProxyService.useHostPool = true;
       const odd =

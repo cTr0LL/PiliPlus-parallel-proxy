@@ -70,6 +70,9 @@ abstract final class ProxyService {
   /// Akamai is deliberately absent: it checks its own token (`hdnts`), which
   /// other CDNs' urls do not carry, so a rewritten url can only answer 403. The
   /// genuine Akamai url is still used whenever bilibili supplies one.
+  ///
+  /// So is aliov: probed on 2026-12-26, it answered 403 to all 36 rewritten
+  /// urls (10 videos) while every other reachable host here served them.
   static final List<String> poolHosts = [
     for (final e in const [
       CDNService.ali,
@@ -79,7 +82,6 @@ abstract final class ProxyService {
       CDNService.hw,
       CDNService.hwb,
       CDNService.hw_08c,
-      CDNService.aliov,
       CDNService.cosov,
       CDNService.hwov,
     ])
