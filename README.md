@@ -76,8 +76,10 @@ libmpv 看到的就是一个普通的文件服务器，播放器侧不需要任�
 
 ## 构建
 
+需要 JDK 21，以及 `pubspec.yaml` 中指定版本的 Flutter SDK。
+
 PiliPlus 需要打过补丁的 Flutter SDK。上游的 `lib/scripts/patch.ps1` 是给 CI 用的，
-它会**改写你的全局 git 身份**；本 fork 提供了一个只做打补丁、且可回滚的替代脚本：
+它会对 Flutter SDK 执行 `git reset --hard`；本 fork 提供了一个只做打补丁、且可回滚的替代脚本：
 
 ```
 powershell -ExecutionPolicy Bypass -File .\tool\patch_flutter_android.ps1
@@ -116,7 +118,9 @@ flutter test test/plugin/parallel_proxy_test.dart
 <div align="center">
     <h1>PiliPlus</h1>
 <div align="center">
-    
+
+中文 | [English](README.en.md)
+
 ![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus) 
 ![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus) 
 ![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total) 
@@ -318,7 +322,7 @@ flutter test test/plugin/parallel_proxy_test.dart
 
 ## 下载
 
-可以通过右侧release进行下载或拉取代码到本地进行编译
+可以从 [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases) 下载，或克隆仓库拉取代码后在本地编译。
 
 <br/>
 

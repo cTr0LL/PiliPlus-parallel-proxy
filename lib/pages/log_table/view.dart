@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/log_table/controller.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -19,17 +20,14 @@ class _LogPageState<T> extends State<LogPage<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final padding = MediaQuery.viewPaddingOf(context);
     return SimpleScaffold(
       appBar: AppBar(title: Text(_controller.title)),
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              left: 10 + padding.left,
-              right: 10 + padding.right,
-              bottom: padding.bottom + 100,
-            ),
+          ViewSliverSafeArea.horizontal(
+            bottom: true,
+            minLeft: 10,
+            minRight: 10,
             sliver: Obx(() => _buildBody(_controller.loadingState.value)),
           ),
         ],
@@ -44,27 +42,17 @@ class _LogPageState<T> extends State<LogPage<T>> {
         response != null && response.isNotEmpty
             ? Builder(
                 builder: (context) {
-                  final them = Theme.of(context);
-                  final outline = them.colorScheme.outline.withValues(
-                    alpha: 0.1,
-                  );
-                  final divider = Divider(
-                    height: 1,
-                    color: outline,
-                  );
-                  final sliverDivider = SliverToBoxAdapter(
-                    child: divider,
-                  );
-                  final dividerV = VerticalDivider(
-                    width: 1,
-                    color: outline,
-                  );
+                  final colorScheme = ColorScheme.of(context);
+                  final outline = colorScheme.outline.withValues(alpha: 0.1);
+                  final divider = Divider(height: 1, color: outline);
+                  final sliverDivider = SliverToBoxAdapter(child: divider);
+                  final dividerV = VerticalDivider(width: 1, color: outline);
                   return SliverMainAxisGroup(
                     slivers: [
                       sliverDivider,
                       SliverToBoxAdapter(
                         child: ColoredBox(
-                          color: them.colorScheme.onInverseSurface,
+                          color: colorScheme.onInverseSurface,
                           child: _item(
                             _controller.header,
                             dividerV,
@@ -75,9 +63,8 @@ class _LogPageState<T> extends State<LogPage<T>> {
                       sliverDivider,
                       SliverList.separated(
                         itemCount: response.length,
-                        itemBuilder: (context, index) {
-                          return _item(response[index], dividerV);
-                        },
+                        itemBuilder: (context, index) =>
+                            _item(response[index], dividerV),
                         separatorBuilder: (context, index) => divider,
                       ),
                       sliverDivider,

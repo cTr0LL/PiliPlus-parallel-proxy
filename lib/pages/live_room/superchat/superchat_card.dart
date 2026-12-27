@@ -3,7 +3,6 @@ import 'dart:async' show Timer;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
-import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
@@ -13,13 +12,11 @@ import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/screenshot.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 part 'package:PiliPlus/common/widgets/context_menu/live_menu_helper.dart';
@@ -45,36 +42,49 @@ class SuperChatCard extends StatefulWidget {
 class _SuperChatCardState extends State<SuperChatCard> {
   Timer? _timer;
   RxInt? _remains;
+  late SuperChatItem item;
 
   @override
   void initState() {
     super.initState();
-    if (!widget.persistentSC) {
-      if (widget.item.expired) {
-        _remove();
-        return;
-      }
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final offset = widget.item.endTime - now;
-      if (offset > 0) {
-        _remains = offset.obs;
-        _startTimer();
-      } else {
-        _remove();
-      }
+    _init();
+  }
+
+  @override
+  void didUpdateWidget(SuperChatCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.item != oldWidget.item) {
+      _init();
+    }
+  }
+
+  void _init() {
+    item = widget.item;
+    if (widget.persistentSC) return;
+    _cancelTimer();
+    if (item.expired) {
+      _remove();
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final offset = item.endTime - now;
+    if (offset > 0) {
+      _remains = offset.obs;
+      _startTimer();
+    } else {
+      _remove();
     }
   }
 
   void _remove() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(seconds: 1), _onRemove);
-    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Timer(const Duration(seconds: 1), _onRemove),
+    );
   }
 
   void _onRemove() {
-    widget
-      ..item.expired = true
-      ..onRemove?.call();
+    item.expired = true;
+    widget.onRemove?.call();
   }
 
   void _callback(_) {
@@ -121,6 +131,14 @@ class _SuperChatCardState extends State<SuperChatCard> {
         ),
         PopupMenuItem(
           height: 38,
+          onTap: () => Utils.copyText(item.message),
+          child: const Text(
+            '复制 SC 文本',
+            style: TextStyle(fontSize: 13),
+          ),
+        ),
+        PopupMenuItem(
+          height: 38,
           onTap: () => Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
           child: const Text(
             '复制 SC 信息',
@@ -129,7 +147,10 @@ class _SuperChatCardState extends State<SuperChatCard> {
         ),
         PopupMenuItem(
           height: 38,
-          onTap: () => _ScToImage.save(item),
+          onTap: () {
+            if (!mounted) return;
+            _screenShot(context, item);
+          },
           child: const Text(
             '保存为图片',
             style: TextStyle(fontSize: 13),
@@ -153,7 +174,7 @@ class _SuperChatCardState extends State<SuperChatCard> {
 
   @override
   Widget build(BuildContext context) {
-    return _build(item: widget.item, remains: _remains, showMenu: _showMenu);
+    return _build(item: item, remains: _remains, showMenu: _showMenu);
   }
 }
 
@@ -164,7 +185,6 @@ Widget _build({
 }) {
   final bottomColor = ColourUtils.parseColor(item.backgroundBottomColor);
   final border = BorderSide(color: bottomColor);
-  void showMenu_(TapUpDetails e) => showMenu?.call(e.globalPosition, item);
 
   Widget name = Text(
     item.userInfo.uname,
@@ -219,86 +239,108 @@ Widget _build({
     );
   }
 
+  Widget top = Container(
+    decoration: BoxDecoration(
+      borderRadius: const .vertical(top: .circular(8)),
+      color: ColourUtils.parseColor(item.backgroundColor),
+      border: Border(top: border, left: border, right: border),
+      image: item.backgroundImage == null
+          ? null
+          : DecorationImage(
+              alignment: .topRight,
+              image: CachedNetworkImageProvider(
+                ImageUtils.safeThumbnailUrl(item.backgroundImage),
+              ),
+            ),
+    ),
+    height: _kTopHeight,
+    padding: const EdgeInsets.all(_kTopPadding),
+    child: Row(
+      spacing: 12,
+      children: [
+        _avatar(item.userInfo.face, item.userInfo.faceFrame),
+        Expanded(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [name, price],
+          ),
+        ),
+        ?remains_,
+      ],
+    ),
+  );
+
+  final Widget msg;
+
+  final style = TextStyle(
+    color: ColourUtils.parseColor(item.messageFontColor),
+    // decoration: widget.persistentSC && item.deleted
+    //     ? .lineThrough
+    //     : null,
+    // decorationThickness: 1.5,
+    // decorationStyle: .double,
+    // decorationColor: Colors.white,
+  );
+
+  if (showMenu != null) {
+    void showMenu_(TapUpDetails e) => showMenu(e.globalPosition, item);
+    top = GestureDetector(
+      onTapUp: showMenu_,
+      onSecondaryTapUp: PlatformUtils.isDesktop ? showMenu_ : null,
+      child: top,
+    );
+    msg = TextSelectionTheme(
+      data: TextSelectionThemeData(
+        selectionColor: Color.lerp(bottomColor, Colors.black, .26),
+        selectionHandleColor: Color.lerp(
+          bottomColor,
+          Colors.white,
+          .26,
+        ),
+      ),
+      child: SelectionText(
+        item.message,
+        contextMenuBuilder: scMenuBuilder,
+        style: style,
+      ),
+    );
+  } else {
+    msg = Text(item.message, style: style);
+  }
+
   return Column(
     mainAxisSize: .min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      GestureDetector(
-        onTapUp: showMenu_,
-        onSecondaryTapUp: PlatformUtils.isDesktop ? showMenu_ : null,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: const .vertical(top: .circular(8)),
-            color: ColourUtils.parseColor(item.backgroundColor),
-            border: Border(top: border, left: border, right: border),
-            image: item.backgroundImage == null
-                ? null
-                : DecorationImage(
-                    alignment: .topRight,
-                    image: CachedNetworkImageProvider(
-                      ImageUtils.safeThumbnailUrl(item.backgroundImage),
-                    ),
-                  ),
-          ),
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            spacing: 12,
-            children: [
-              _avatar(item.userInfo.face, item.userInfo.faceFrame),
-              Expanded(
-                child: Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .start,
-                  children: [name, price],
-                ),
-              ),
-              ?remains_,
-            ],
-          ),
-        ),
-      ),
+      top,
       Container(
         decoration: BoxDecoration(
           borderRadius: const .vertical(bottom: .circular(8)),
           color: bottomColor,
         ),
         padding: const .all(8),
-        child: TextSelectionTheme(
-          data: TextSelectionThemeData(
-            selectionColor: Color.lerp(bottomColor, Colors.black, .26),
-            selectionHandleColor: Color.lerp(bottomColor, Colors.white, .26),
-          ),
-          child: SelectionText(
-            item.message,
-            contextMenuBuilder: scMenuBuilder,
-            style: TextStyle(
-              color: ColourUtils.parseColor(item.messageFontColor),
-              // decoration: widget.persistentSC && item.deleted
-              //     ? .lineThrough
-              //     : null,
-              // decorationThickness: 1.5,
-              // decorationStyle: .double,
-              // decorationColor: Colors.white,
-            ),
-          ),
-        ),
+        child: msg,
       ),
     ],
   );
 }
 
+const _kAvatarSize = 45.0;
+const _kTopPadding = 8.0;
+const _kTopHeight = _kAvatarSize + 2 * _kTopPadding;
+
 Widget _avatar(String face, String? faceFrame) {
-  const size = 45.0;
   final avatar = NetworkImgLayer(
     src: face,
-    width: size,
-    height: size,
+    width: _kAvatarSize,
+    height: _kAvatarSize,
     type: .avatar,
   );
   if (faceFrame != null && faceFrame.isNotEmpty) {
     const ratio = 1.16;
-    const pendantSize = size * ratio;
-    const offset = ((1 - ratio) * size) / 2;
+    const pendantSize = _kAvatarSize * ratio;
+    const offset = ((1 - ratio) * _kAvatarSize) / 2;
     return Stack(
       clipBehavior: .none,
       alignment: .center,
@@ -311,7 +353,7 @@ Widget _avatar(String face, String? faceFrame) {
             width: pendantSize,
             height: pendantSize,
             src: faceFrame,
-            getPlaceHolder: () => const SizedBox.shrink(),
+            placeHolder: () => null,
           ),
         ),
       ],
@@ -320,63 +362,23 @@ Widget _avatar(String face, String? faceFrame) {
   return avatar;
 }
 
-class _ScToImage extends StatelessWidget {
-  const _ScToImage({required this.item});
-
-  final SuperChatItem item;
-
-  static Future<void> save(SuperChatItem item) async {
-    if (PlatformUtils.isMobile &&
-        !await ImageUtils.checkPermissionDependOnSdkInt()) {
-      return;
-    }
-    Get.key.currentState!.push(
-      PublishRoute(
-        transitionDuration: .zero,
-        barrierColor: Colors.transparent,
-        pageBuilder: (_, _, _) => _ScToImage(item: item),
-        transitionBuilder: (_, _, _, child) => child,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final key = GlobalKey();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final boundary =
-            key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-        final image = await boundary.toImage(pixelRatio: 3);
-        final byteData = await image.toByteData(format: .png);
-        image.dispose();
-        final pngBytes = byteData!.buffer.asUint8List();
-        final picName =
-            'Bili_SuperChat_${item.roomid}_${item.userInfo.uname}_￥${item.price}_${DateFormatUtils.format(item.startSime, format: DateFormat('yyyyMMddHHmmss'))}';
-        final result = await ImageUtils.saveByteImg(
-          bytes: pngBytes,
-          fileName: picName,
-          showLoading: false,
-        );
-        if (result?.errorMessage != null) {
-          SmartDialog.showToast(result!.errorMessage!);
-        }
-      } catch (e) {
-        if (kDebugMode) rethrow;
-        SmartDialog.showToast(e.toString());
-      } finally {
-        Get.back();
-      }
-    });
-    return Align(
-      alignment: const Alignment(2, 2),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: RepaintBoundary(
-          key: key,
-          child: _build(item: item),
-        ),
-      ),
-    );
-  }
+Future<void> _screenShot(BuildContext context, SuperChatItem item) async {
+  final image = await Screenshot.screenshot(
+    context,
+    Material(
+      type: .transparency,
+      child: _build(item: item),
+    ),
+    constraints: const BoxConstraints(maxWidth: 400),
+    pixelRatio: 3,
+    future: Future.pause, // wait for asset async loaded
+  );
+  final bytes = await image.toByteData(format: .png);
+  image.dispose();
+  final picName =
+      'Bili_SuperChat_${item.roomid}_${item.userInfo.uname}_￥${item.price}_${item.id}';
+  ImageUtils.saveByteImg(
+    bytes: bytes!.buffer.asUint8List(),
+    fileName: picName,
+  );
 }

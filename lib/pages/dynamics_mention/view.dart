@@ -1,17 +1,17 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
+import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/group.dart';
+import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
 import 'package:PiliPlus/pages/dynamics_mention/widgets/item.dart';
 import 'package:PiliPlus/pages/search/controller.dart' show DebounceStreamState;
-import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:get/get.dart';
@@ -22,34 +22,38 @@ class DynMentionPanel extends StatefulWidget {
     super.key,
     this.scrollController,
     this.onCachePos,
+    this.top,
   });
 
   final ScrollController? scrollController;
   final ValueChanged<double>? onCachePos;
+  final MentionItem? top;
 
   static Future<Object? /* ListOr<MentionItem> */> onDynMention(
     BuildContext context, {
     double offset = 0,
     ValueChanged<double>? onCachePos,
+    MentionItem? top,
   }) {
     return showModalBottomSheet(
       context: Get.context!,
       useSafeArea: true,
       isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: min(600, context.mediaQueryShortestSide),
-      ),
-      builder: (context) => DraggableScrollableSheet(
-        expand: false,
-        snap: true,
-        minChildSize: 0,
-        maxChildSize: 1,
-        initialChildSize: offset == 0 ? 0.65 : 1,
-        initialScrollOffset: offset,
-        snapSizes: const [0.65],
-        builder: (context, scrollController) => DynMentionPanel(
-          scrollController: scrollController,
-          onCachePos: onCachePos,
+      constraints: const BoxConstraints(),
+      builder: (context) => ModalBottomSheetLayout.width(
+        child: DraggableScrollableSheet(
+          expand: false,
+          snap: true,
+          minChildSize: 0,
+          maxChildSize: 1,
+          initialChildSize: offset == 0 ? 0.65 : 1,
+          initialScrollOffset: offset,
+          snapSizes: const [0.65],
+          builder: (context, scrollController) => DynMentionPanel(
+            scrollController: scrollController,
+            onCachePos: onCachePos,
+            top: top,
+          ),
         ),
       ),
     );
@@ -233,37 +237,51 @@ class _DynMentionPanelState
       Success<List<MentionGroup>?>(:final response) =>
         response != null && response.isNotEmpty
             ? SliverMainAxisGroup(
-                slivers: response.map((group) {
-                  if (group.items.isNullOrEmpty) {
-                    return const SliverToBoxAdapter();
-                  }
-                  return SliverMainAxisGroup(
-                    slivers: [
-                      SliverPinnedHeader(
-                        backgroundColor: theme.bottomSheetTheme.backgroundColor,
+                slivers: [
+                  if (_controller.controller.text.isEmpty)
+                    if (widget.top case final top?)
+                      SliverToBoxAdapter(
                         child: Padding(
-                          padding: const .symmetric(
-                            horizontal: 16,
-                            vertical: 10,
+                          padding: const .only(top: 5),
+                          child: DynMentionItem(
+                            item: top,
+                            onTap: () => Get.back(result: top),
                           ),
-                          child: Text(group.groupName!),
                         ),
                       ),
-                      SliverList.builder(
-                        itemCount: group.items!.length,
-                        itemBuilder: (context, index) {
-                          final item = group.items![index];
-                          return DynMentionItem(
-                            item: item,
-                            onTap: () => Get.back(result: item),
-                            onCheck: (value) =>
-                                _controller.onCheck(value, item),
-                          );
-                        },
-                      ),
-                    ],
-                  );
-                }).toList(),
+                  ...response.map((group) {
+                    if (group.items.isNullOrEmpty) {
+                      return const SliverToBoxAdapter();
+                    }
+                    return SliverMainAxisGroup(
+                      slivers: [
+                        SliverPinnedHeader(
+                          backgroundColor:
+                              theme.bottomSheetTheme.backgroundColor,
+                          child: Padding(
+                            padding: const .symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            child: Text(group.groupName!),
+                          ),
+                        ),
+                        SliverList.builder(
+                          itemCount: group.items!.length,
+                          itemBuilder: (context, index) {
+                            final item = group.items![index];
+                            return DynMentionItem(
+                              item: item,
+                              onTap: () => Get.back(result: item),
+                              onCheck: (value) =>
+                                  _controller.onCheck(value, item),
+                            );
+                          },
+                        ),
+                      ],
+                    );
+                  }),
+                ],
               )
             : HttpError(onReload: _controller.onReload),
       Error(:final errMsg) => HttpError(

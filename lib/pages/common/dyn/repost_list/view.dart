@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformAlwaysClampingPhysics;
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/app/dynamic/v2.pb.dart' show DynamicItem;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_page.dart';
@@ -52,15 +53,13 @@ class DynRepostPage extends StatelessWidget {
     }
 
     final child = CustomScrollView(
+      primary: true,
       key: const PageStorageKey(DynType.repost),
       physics: isPortrait
           ? platformAlwaysClampingPhysics
           : const AlwaysScrollableScrollPhysics(),
       slivers: [
-        SliverPadding(
-          padding: .only(
-            bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-          ),
+        ViewSliverSafeArea.bottom(
           sliver: Obx(() => buildBody(controller.loadingState.value)),
         ),
       ],

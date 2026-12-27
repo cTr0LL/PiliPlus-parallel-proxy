@@ -1,4 +1,4 @@
-import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -275,9 +275,17 @@ class VideoPopupMenu extends StatelessWidget {
                           ),
                           actions: [
                             TextButton(
+                              onPressed: () {
+                                Get.back();
+                                Pref.setBlackMid(videoItem.owner.mid!);
+                                onRemove?.call();
+                              },
+                              child: const Text('本地屏蔽'),
+                            ),
+                            TextButton(
                               onPressed: Get.back,
                               child: Text(
-                                '点错了',
+                                '取消',
                                 style: TextStyle(
                                   color: ColorScheme.of(context).outline,
                                 ),

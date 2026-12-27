@@ -1,13 +1,12 @@
-# Applies the Flutter SDK and material_ui patches PiliPlus needs, for Android.
+# Applies the Flutter SDK, material_ui and cupertino_ui patches PiliPlus needs,
+# for Android.
 #
 #   powershell -ExecutionPolicy Bypass -File .\tool\patch_flutter_android.ps1
 #   powershell -ExecutionPolicy Bypass -File .\tool\patch_flutter_android.ps1 -Revert
 #
 # This is a narrowed stand-in for lib/scripts/patch.ps1, which is written for CI
-# and does three things you do not want on a personal machine:
+# and does two things you do not want on a personal machine:
 #
-#   * `git config --global user.name "ci"` / `user.email "example@example.com"`,
-#     which would rewrite your git identity for EVERY repository
 #   * `git reset --hard HEAD` inside the Flutter SDK
 #   * depends on $env:GITHUB_WORKSPACE and $env:FLUTTER_ROOT being preset
 #
@@ -33,14 +32,17 @@ if (-not (Test-Path "$flutterRoot/packages/flutter")) {
 }
 Write-Output "flutter sdk : $flutterRoot"
 
-$pubCache = if ($env:PUB_CACHE) { $env:PUB_CACHE } else { "$env:LOCALAPPDATA\Pub\Cache" }
-
-function Get-MaterialUiDir {
-    $d = Get-ChildItem "$pubCache/hosted/pub.dev" -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like "material_ui-*" } |
-        Select-Object -Last 1
-    if (-not $d) { throw "material_ui not in pub cache. Run 'flutter pub get' first." }
-    return $d.FullName
+# Ask pub which copy the build uses. Picking the last matching directory in the
+# cache breaks as soon as two versions are present, as after an upgrade.
+function Get-PackageDir([string]$name) {
+    $config = "$repo/.dart_tool/package_config.json"
+    if (-not (Test-Path $config)) { throw "Run 'flutter pub get' first." }
+    $pkg = (Get-Content $config -Raw | ConvertFrom-Json).packages |
+        Where-Object { $_.name -eq $name }
+    if (-not $pkg) { throw "$name is not a dependency. Run 'flutter pub get' first." }
+    $dir = ([Uri]$pkg.rootUri).LocalPath
+    if (-not (Test-Path $dir)) { throw "$name is missing from the pub cache. Run 'flutter pub get' first." }
+    return $dir
 }
 
 # Order matters: several of these touch the same file, and the later ones are
@@ -52,30 +54,41 @@ $sdkPatches = @(
     "null_safety_for_selectable_region", "selectable_region", "editable_text",
     "text_field", "scroll_position", "scrollable", "scrollable_gesture",
     "draggable_scrollable_sheet", "scaffold", "text", "text_painter",
-    "sliver", "refresh_indicator",
+    "sliver", "double_tap_gesture", "media_query", "hero", "sliver_list",
+    "sliver_persistent_header",
     # android-only, appended by patch.ps1's platform switch
     "bottom_sheet_android", "scroll_view", "navigator"
 ) | ForEach-Object { "$repo/lib/scripts/$_.patch" }
 
 $materialPatches = @(
     "modal_barrier_material", "navigation_drawer", "popup_menu", "fab",
-    "text_field", "scaffold", "refresh_indicator", "tabs",
-    "bottom_sheet_android"
+    "text_field", "scaffold", "tabs", "hero_controller", "app_bar",
+    "flexible_space_bar", "bottom_sheet_android"
 ) | ForEach-Object { "$repo/lib/scripts/material/$_.patch" }
+
+$cupertinoPatches = @("nav_bar") |
+    ForEach-Object { "$repo/lib/scripts/cupertino/$_.patch" }
+
+$packages = [ordered]@{
+    material_ui  = $materialPatches
+    cupertino_ui = $cupertinoPatches
+}
 
 if ($Revert) {
     Write-Output "reverting Flutter SDK..."
     & git -C $flutterRoot checkout -- packages/flutter
     Write-Output "SDK clean: $(if ((& git -C $flutterRoot status --porcelain packages/flutter)) {'NO'} else {'yes'})"
 
-    $mu = Get-MaterialUiDir
-    Write-Output "removing patched material_ui ($mu); 'flutter pub get' will restore it"
-    Remove-Item $mu -Recurse -Force
-    Write-Output "done. Run 'flutter pub get' in the repo to re-fetch material_ui."
+    foreach ($name in $packages.Keys) {
+        $dir = Get-PackageDir $name
+        Write-Output "removing patched $name ($dir)"
+        Remove-Item $dir -Recurse -Force
+    }
+    Write-Output "done. Run 'flutter pub get' in the repo to re-fetch them."
     return
 }
 
-foreach ($p in ($sdkPatches + $materialPatches)) {
+foreach ($p in ($sdkPatches + $materialPatches + $cupertinoPatches)) {
     if (-not (Test-Path $p)) { throw "missing patch file: $p" }
 }
 
@@ -104,26 +117,27 @@ foreach ($p in $sdkPatches) {
     Write-Output "  [$applied/$($sdkPatches.Count)] $(Split-Path $p -Leaf)"
 }
 
-Write-Output ""
-Write-Output "=== material_ui: $($materialPatches.Count) patches ==="
-$mu = Get-MaterialUiDir
-Write-Output "  $mu"
-
-# The pub cache copy is not a git repo, so `git apply` runs there with
-# --unsafe-paths off by default; it works because the patches use relative
-# paths. A failure here leaves the package dirty, so delete-and-refetch is the
-# recovery, which is what -Revert does.
-$appliedM = 0
-foreach ($p in $materialPatches) {
-    & git -C $mu apply $p
-    if ($LASTEXITCODE -ne 0) {
-        Write-Output ""
-        Write-Output "FAILED on $(Split-Path $p -Leaf) after $appliedM applied."
-        Write-Output "Recover with: -Revert, then 'flutter pub get'."
-        throw "patch failed: $p"
+# The pub cache copies are not git repos; `git apply` still works there because
+# the patches use relative paths. A failure leaves the package dirty, so the
+# recovery is delete-and-refetch, which is what -Revert does.
+foreach ($name in $packages.Keys) {
+    $patches = @($packages[$name])
+    $dir = Get-PackageDir $name
+    Write-Output ""
+    Write-Output "=== ${name}: $($patches.Count) patches ==="
+    Write-Output "  $dir"
+    $n = 0
+    foreach ($p in $patches) {
+        & git -C $dir apply $p
+        if ($LASTEXITCODE -ne 0) {
+            Write-Output ""
+            Write-Output "FAILED on $(Split-Path $p -Leaf) after $n applied."
+            Write-Output "Recover with: -Revert, then 'flutter pub get'."
+            throw "patch failed: $p"
+        }
+        $n++
+        Write-Output "  [$n/$($patches.Count)] $(Split-Path $p -Leaf)"
     }
-    $appliedM++
-    Write-Output "  [$appliedM/$($materialPatches.Count)] $(Split-Path $p -Leaf)"
 }
 
 Write-Output ""

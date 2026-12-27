@@ -34,6 +34,33 @@ class FavVideoCardH extends StatelessWidget {
 
   bool get isSort => ctr == null;
 
+  void _onTap() {
+    // 0/4/16/...: 正常；9: up自己删除；1: 其他原因删除
+    if (const [1, 9].contains(item.attr)) {
+      Get.toNamed('/member?mid=${item.upper?.mid}');
+      return;
+    }
+
+    switch (item.type) {
+      case 12:
+        AudioPage.toAudioPage(
+          oid: item.id!,
+          itemType: 3,
+          from: PlaylistSource.AUDIO_CARD,
+        );
+        break;
+      case 24:
+        PageUtils.viewPgc(
+          seasonId: item.ogv!.seasonId,
+          epId: item.id,
+        );
+        break;
+      default:
+        ctr!.onViewFav(item, index);
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isOwner = !isSort && ctr!.isOwner;
@@ -61,31 +88,7 @@ class FavVideoCardH extends StatelessWidget {
             ? null
             : enableMultiSelect
             ? () => ctr!.onSelect(item)
-            : () {
-                if (!const [0, 16].contains(item.attr)) {
-                  Get.toNamed('/member?mid=${item.upper?.mid}');
-                  return;
-                }
-
-                switch (item.type) {
-                  case 12:
-                    AudioPage.toAudioPage(
-                      oid: item.id!,
-                      itemType: 3,
-                      from: PlaylistSource.AUDIO_CARD,
-                    );
-                    break;
-                  case 24:
-                    PageUtils.viewPgc(
-                      seasonId: item.ogv!.seasonId,
-                      epId: item.id,
-                    );
-                    break;
-                  default:
-                    ctr!.onViewFav(item, index);
-                    break;
-                }
-              },
+            : _onTap,
         onLongPress: onLongPress,
         onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
         child: Padding(
@@ -96,52 +99,43 @@ class FavVideoCardH extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AspectRatio(
-                aspectRatio: Style.aspectRatio,
-                child: LayoutBuilder(
-                  builder: (context, boxConstraints) {
-                    double maxWidth = boxConstraints.maxWidth;
-                    double maxHeight = boxConstraints.maxHeight;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        NetworkImgLayer(
-                          src: item.cover,
-                          width: maxWidth,
-                          height: maxHeight,
-                        ),
-                        PBadge(
-                          text: DurationUtils.formatDuration(item.duration),
-                          right: 6.0,
-                          bottom: 6.0,
-                          type: PBadgeType.gray,
-                        ),
-                        if (item.type == 12)
-                          const PBadge(
-                            text: '音频',
-                            top: 6.0,
-                            right: 6.0,
-                            type: PBadgeType.gray,
-                          )
-                        else
-                          PBadge(
-                            text: item.ogv?.typeName,
-                            top: 6.0,
-                            right: 6.0,
-                            bottom: null,
-                            left: null,
-                          ),
-                        if (!isSort)
-                          Positioned.fill(
-                            child: selectMask(
-                              colorScheme,
-                              item.checked,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  NetworkImgLayer(
+                    width: 160,
+                    height: 100,
+                    src: item.cover,
+                  ),
+                  PBadge(
+                    text: DurationUtils.formatDuration(item.duration),
+                    right: 6.0,
+                    bottom: 6.0,
+                    type: PBadgeType.gray,
+                  ),
+                  if (item.type == 12)
+                    const PBadge(
+                      text: '音频',
+                      top: 6.0,
+                      right: 6.0,
+                      type: PBadgeType.gray,
+                    )
+                  else
+                    PBadge(
+                      text: item.ogv?.typeName,
+                      top: 6.0,
+                      right: 6.0,
+                      bottom: null,
+                      left: null,
+                    ),
+                  if (!isSort)
+                    Positioned.fill(
+                      child: selectMask(
+                        colorScheme,
+                        item.checked,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(width: 10),
               content(context, colorScheme, isOwner),

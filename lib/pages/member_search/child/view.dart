@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
+import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/member/search_type.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
@@ -8,10 +9,9 @@ import 'package:PiliPlus/pages/member_search/child/widgets/search_archive_grpc.d
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/waterfall.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:waterfall_flow/waterfall_flow.dart'
-    hide SliverWaterfallFlowDelegateWithMaxCrossAxisExtent;
 
 class MemberSearchChildPage extends StatefulWidget {
   const MemberSearchChildPage({
@@ -40,11 +40,8 @@ class _MemberSearchChildPageState extends State<MemberSearchChildPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: widget.searchType == MemberSearchType.archive ? 7 : 0,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-            ),
+          ViewSliverSafeArea.bottom(
+            minTop: widget.searchType == .archive ? 7 : 0,
             sliver: switch (widget.searchType) {
               MemberSearchType.archive => Obx(
                 () => _buildBody(_controller.loadingState.value),
@@ -84,10 +81,11 @@ class _MemberSearchChildPageState extends State<MemberSearchChildPage>
                 ),
                 MemberSearchType.dynamic =>
                   GlobalData().dynamicsWaterfallFlow
-                      ? SliverWaterfallFlow(
+                      ? SliverMasonryGrid(
+                          crossAxisSpacing: 4,
                           gridDelegate: dynGridDelegate,
                           delegate: SliverChildBuilderDelegate(
-                            (_, index) => _itemBuilder(response, index),
+                            (context, index) => _itemBuilder(response, index),
                             childCount: response.length,
                           ),
                         )
